@@ -109,6 +109,166 @@ locked:
 # endif
 #endif
 
+#if defined KVM_SET_GSI_ROUTING && defined HAVE_STRUCT_KVM_IRQ_ROUTING
+	/* KVM_SET_GSI_ROUTING */
+	sys_ioctl(-1, KVM_SET_GSI_ROUTING, 0);
+	printf("ioctl(-1, KVM_SET_GSI_ROUTING, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_SET_GSI_ROUTING, magic);
+	printf("ioctl(-1, KVM_SET_GSI_ROUTING, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_irq_routing empty_routing = {
+		.nr = 0,
+		.flags = 0,
+	};
+	sys_ioctl(-1, KVM_SET_GSI_ROUTING, (uintptr_t) &empty_routing);
+	printf("ioctl(-1, KVM_SET_GSI_ROUTING, {nr=0, flags=0, entries=[]})"
+	       " = %s" INJSTR "\n", errstr);
+
+	struct kvm_irq_routing *trunc_routing =
+		tail_alloc(offsetof(struct kvm_irq_routing, entries) +
+			   sizeof(struct kvm_irq_routing_entry));
+	trunc_routing->nr = 2;
+	trunc_routing->flags = 0;
+	trunc_routing->entries[0] = (struct kvm_irq_routing_entry) {
+		.gsi = 1,
+		.type = KVM_IRQ_ROUTING_IRQCHIP,
+		.flags = 0,
+		.u.irqchip = {
+			.irqchip = 0,
+			.pin = 1,
+		},
+	};
+	sys_ioctl(-1, KVM_SET_GSI_ROUTING, (uintptr_t) trunc_routing);
+	printf("ioctl(-1, KVM_SET_GSI_ROUTING, {nr=2, flags=0, entries=["
+	       "{gsi=1, type=KVM_IRQ_ROUTING_IRQCHIP, flags=0, "
+	       "irqchip={irqchip=0, pin=1}}, ... /* %p */]}) = %s" INJSTR "\n",
+	       &trunc_routing->entries[1], errstr);
+
+	struct kvm_irq_routing_entry test_entries[] = {
+		{
+			.gsi = 1,
+			.type = KVM_IRQ_ROUTING_IRQCHIP,
+			.flags = 0,
+			.u.irqchip = {
+				.irqchip = 0,
+				.pin = 1,
+			},
+		},
+		{
+			.gsi = 2,
+			.type = KVM_IRQ_ROUTING_MSI,
+			.flags = 0,
+			.u.msi = {
+				.address_lo = 0xfee00000,
+				.address_hi = 0,
+				.data = 0x4020,
+			},
+		},
+# if defined KVM_MSI_VALID_DEVID && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_MSI_DEVID
+		{
+			.gsi = 3,
+			.type = KVM_IRQ_ROUTING_MSI,
+			.flags = KVM_MSI_VALID_DEVID,
+			.u.msi = {
+				.address_lo = 0xfee01000,
+				.address_hi = 0,
+				.data = 0x4021,
+				.devid = 256,
+			},
+		},
+# endif
+# if defined KVM_IRQ_ROUTING_S390_ADAPTER && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_ADAPTER
+		{
+			.gsi = 4,
+			.type = KVM_IRQ_ROUTING_S390_ADAPTER,
+			.flags = 0,
+			.u.adapter = {
+				.ind_addr = 0x1000,
+				.summary_addr = 0x2000,
+				.ind_offset = 0x10,
+				.summary_offset = 0x20,
+				.adapter_id = 7,
+			},
+		},
+# endif
+# if defined KVM_IRQ_ROUTING_HV_SINT && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_HV_SINT
+		{
+			.gsi = 5,
+			.type = KVM_IRQ_ROUTING_HV_SINT,
+			.flags = 0,
+			.u.hv_sint = {
+				.vcpu = 1,
+				.sint = 2,
+			},
+		},
+# endif
+# if defined KVM_IRQ_ROUTING_XEN_EVTCHN && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_XEN_EVTCHN
+		{
+			.gsi = 6,
+			.type = KVM_IRQ_ROUTING_XEN_EVTCHN,
+			.flags = 0,
+			.u.xen_evtchn = {
+				.port = 10,
+				.vcpu = 1,
+				.priority = 2,
+			},
+		},
+# endif
+		{
+			.gsi = 7,
+			.type = 0xbad,
+			.flags = 0x2,
+		},
+	};
+
+	struct kvm_irq_routing *full_routing =
+		tail_alloc(offsetof(struct kvm_irq_routing, entries) +
+			   sizeof(test_entries));
+	full_routing->nr = ARRAY_SIZE(test_entries);
+	full_routing->flags = 0;
+	for (size_t i = 0; i < ARRAY_SIZE(test_entries); i++)
+		full_routing->entries[i] = test_entries[i];
+
+	sys_ioctl(-1, KVM_SET_GSI_ROUTING, (uintptr_t) full_routing);
+	printf("ioctl(-1, KVM_SET_GSI_ROUTING, {nr=%u, flags=0, entries=["
+	       "{gsi=1, type=KVM_IRQ_ROUTING_IRQCHIP, flags=0, "
+	       "irqchip={irqchip=0, pin=1}}, "
+	       "{gsi=2, type=KVM_IRQ_ROUTING_MSI, flags=0, "
+	       "msi={address_lo=0xfee00000, address_hi=0, data=0x4020}}"
+# if defined KVM_MSI_VALID_DEVID && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_MSI_DEVID
+	       ", {gsi=3, type=KVM_IRQ_ROUTING_MSI, flags=KVM_MSI_VALID_DEVID, "
+	       "msi={address_lo=0xfee01000, address_hi=0, data=0x4021, "
+	       "devid=256}}"
+# endif
+# if defined KVM_IRQ_ROUTING_S390_ADAPTER && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_ADAPTER
+	       ", {gsi=4, type=KVM_IRQ_ROUTING_S390_ADAPTER, flags=0, "
+	       "adapter={ind_addr=0x1000, summary_addr=0x2000, "
+	       "ind_offset=0x10, summary_offset=0x20, adapter_id=7}}"
+# endif
+# if defined KVM_IRQ_ROUTING_HV_SINT && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_HV_SINT
+	       ", {gsi=5, type=KVM_IRQ_ROUTING_HV_SINT, flags=0, "
+	       "hv_sint={vcpu=1, sint=2}}"
+# endif
+# if defined KVM_IRQ_ROUTING_XEN_EVTCHN && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_XEN_EVTCHN
+	       ", {gsi=6, type=KVM_IRQ_ROUTING_XEN_EVTCHN, flags=0, "
+	       "xen_evtchn={port=10, vcpu=1, priority=2}}"
+# endif
+	       ", {gsi=7, type=0xbad /* KVM_IRQ_ROUTING_??? */, "
+	       "flags=0x2 /* KVM_MSI_??? */}"
+	       "]}) = %s" INJSTR "\n",
+	       full_routing->nr, errstr);
+#endif
+
 	puts("+++ exited with 0 +++");
 	return 0;
 }

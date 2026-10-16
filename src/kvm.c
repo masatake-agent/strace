@@ -447,6 +447,133 @@ kvm_ioctl_decode_irq_line(struct tcb *const tcp, const unsigned int code,
 }
 #endif
 
+#if defined KVM_SET_GSI_ROUTING && defined HAVE_STRUCT_KVM_IRQ_ROUTING
+# include "xlat/kvm_irq_routing_type.h"
+# include "xlat/kvm_msi_flags.h"
+
+static bool
+print_kvm_irq_routing_entry(struct tcb *const tcp, void *const elem_buf,
+			    const size_t elem_size, void *const opaque)
+{
+	const struct kvm_irq_routing_entry *const entry = elem_buf;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(*entry, gsi);
+	tprint_struct_next();
+	PRINT_FIELD_XVAL(*entry, type, kvm_irq_routing_type,
+			 "KVM_IRQ_ROUTING_???");
+	tprint_struct_next();
+	PRINT_FIELD_FLAGS(*entry, flags, kvm_msi_flags, "KVM_MSI_???");
+
+	switch (entry->type) {
+# ifdef KVM_IRQ_ROUTING_IRQCHIP
+	case KVM_IRQ_ROUTING_IRQCHIP:
+		tprint_struct_next();
+		tprints_field_name("irqchip");
+		tprint_struct_begin();
+		PRINT_FIELD_U(entry->u.irqchip, irqchip);
+		tprint_struct_next();
+		PRINT_FIELD_U(entry->u.irqchip, pin);
+		tprint_struct_end();
+		break;
+# endif
+# ifdef KVM_IRQ_ROUTING_MSI
+	case KVM_IRQ_ROUTING_MSI:
+		tprint_struct_next();
+		tprints_field_name("msi");
+		tprint_struct_begin();
+		PRINT_FIELD_X(entry->u.msi, address_lo);
+		tprint_struct_next();
+		PRINT_FIELD_X(entry->u.msi, address_hi);
+		tprint_struct_next();
+		PRINT_FIELD_X(entry->u.msi, data);
+#  ifdef HAVE_STRUCT_KVM_IRQ_ROUTING_MSI_DEVID
+		if (entry->flags & KVM_MSI_VALID_DEVID) {
+			tprint_struct_next();
+			PRINT_FIELD_U(entry->u.msi, devid);
+		}
+#  endif
+		tprint_struct_end();
+		break;
+# endif
+# if defined KVM_IRQ_ROUTING_S390_ADAPTER && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_ADAPTER
+	case KVM_IRQ_ROUTING_S390_ADAPTER:
+		tprint_struct_next();
+		tprints_field_name("adapter");
+		tprint_struct_begin();
+		PRINT_FIELD_X(entry->u.adapter, ind_addr);
+		tprint_struct_next();
+		PRINT_FIELD_X(entry->u.adapter, summary_addr);
+		tprint_struct_next();
+		PRINT_FIELD_X(entry->u.adapter, ind_offset);
+		tprint_struct_next();
+		PRINT_FIELD_X(entry->u.adapter, summary_offset);
+		tprint_struct_next();
+		PRINT_FIELD_U(entry->u.adapter, adapter_id);
+		tprint_struct_end();
+		break;
+# endif
+# if defined KVM_IRQ_ROUTING_HV_SINT && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_HV_SINT
+	case KVM_IRQ_ROUTING_HV_SINT:
+		tprint_struct_next();
+		tprints_field_name("hv_sint");
+		tprint_struct_begin();
+		PRINT_FIELD_U(entry->u.hv_sint, vcpu);
+		tprint_struct_next();
+		PRINT_FIELD_U(entry->u.hv_sint, sint);
+		tprint_struct_end();
+		break;
+# endif
+# if defined KVM_IRQ_ROUTING_XEN_EVTCHN && \
+     defined HAVE_STRUCT_KVM_IRQ_ROUTING_ENTRY_U_XEN_EVTCHN
+	case KVM_IRQ_ROUTING_XEN_EVTCHN:
+		tprint_struct_next();
+		tprints_field_name("xen_evtchn");
+		tprint_struct_begin();
+		PRINT_FIELD_U(entry->u.xen_evtchn, port);
+		tprint_struct_next();
+		PRINT_FIELD_U(entry->u.xen_evtchn, vcpu);
+		tprint_struct_next();
+		PRINT_FIELD_U(entry->u.xen_evtchn, priority);
+		tprint_struct_end();
+		break;
+# endif
+	}
+
+	tprint_struct_end();
+	return true;
+}
+
+static int
+kvm_ioctl_decode_set_gsi_routing(struct tcb *const tcp,
+				 const kernel_ulong_t arg)
+{
+	struct kvm_irq_routing routing;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &routing))
+		return RVAL_IOCTL_DECODED;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(routing, nr);
+	tprint_struct_next();
+	PRINT_FIELD_U(routing, flags);
+
+	struct kvm_irq_routing_entry entry;
+	tprint_struct_next();
+	tprints_field_name("entries");
+	print_array(tcp, arg + offsetof(struct kvm_irq_routing, entries),
+		    routing.nr, &entry, sizeof(entry),
+		    tfetch_mem, print_kvm_irq_routing_entry, NULL);
+
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 int
 kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t arg)
 {
@@ -498,6 +625,11 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 #endif
 #if defined KVM_IRQ_LINE || defined KVM_IRQ_LINE_STATUS
 		return kvm_ioctl_decode_irq_line(tcp, code, arg);
+#endif
+
+#if defined KVM_SET_GSI_ROUTING && defined HAVE_STRUCT_KVM_IRQ_ROUTING
+	case KVM_SET_GSI_ROUTING:
+		return kvm_ioctl_decode_set_gsi_routing(tcp, arg);
 #endif
 
 # ifdef KVM_CREATE_IRQCHIP

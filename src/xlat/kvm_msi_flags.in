@@ -1,0 +1,3 @@
+#From include/uapi/linux/kvm.h
+#Prefix KVM_MSI_
+KVM_MSI_VALID_DEVID (1U << 0)

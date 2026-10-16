@@ -526,6 +526,7 @@ AC_CHECK_TYPES(m4_normalize([
 
 AC_CHECK_TYPES(m4_normalize([
 	struct kvm_cpuid2,
+	struct kvm_irq_routing,
 	struct kvm_regs,
 	struct kvm_sregs,
 	struct kvm_userspace_memory_region
@@ -533,7 +534,11 @@ AC_CHECK_TYPES(m4_normalize([
 
 AC_CHECK_MEMBERS(m4_normalize([
 	struct kvm_run.immediate_exit,
-	struct kvm_run.flags
+	struct kvm_run.flags,
+	struct kvm_irq_routing_entry.u.adapter,
+	struct kvm_irq_routing_entry.u.hv_sint,
+	struct kvm_irq_routing_entry.u.xen_evtchn,
+	struct kvm_irq_routing_msi.devid
 ]),,, [#include <linux/kvm.h>])
 
 AC_CHECK_TYPES(m4_normalize([
