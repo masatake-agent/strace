@@ -447,9 +447,13 @@ kvm_ioctl_decode_irq_line(struct tcb *const tcp, const unsigned int code,
 }
 #endif
 
+#if (defined KVM_SET_GSI_ROUTING && defined HAVE_STRUCT_KVM_IRQ_ROUTING) || \
+    (defined KVM_SIGNAL_MSI && defined HAVE_STRUCT_KVM_MSI)
+# include "xlat/kvm_msi_flags.h"
+#endif
+
 #if defined KVM_SET_GSI_ROUTING && defined HAVE_STRUCT_KVM_IRQ_ROUTING
 # include "xlat/kvm_irq_routing_type.h"
-# include "xlat/kvm_msi_flags.h"
 
 static bool
 print_kvm_irq_routing_entry(struct tcb *const tcp, void *const elem_buf,
@@ -574,6 +578,34 @@ kvm_ioctl_decode_set_gsi_routing(struct tcb *const tcp,
 }
 #endif
 
+#if defined KVM_SIGNAL_MSI && defined HAVE_STRUCT_KVM_MSI
+static int
+kvm_ioctl_decode_signal_msi(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct kvm_msi msi;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &msi))
+		return RVAL_IOCTL_DECODED;
+
+	tprint_struct_begin();
+	PRINT_FIELD_X(msi, address_lo);
+	tprint_struct_next();
+	PRINT_FIELD_X(msi, address_hi);
+	tprint_struct_next();
+	PRINT_FIELD_X(msi, data);
+	tprint_struct_next();
+	PRINT_FIELD_FLAGS(msi, flags, kvm_msi_flags, "KVM_MSI_???");
+# ifdef HAVE_STRUCT_KVM_MSI_DEVID
+	tprint_struct_next();
+	PRINT_FIELD_U(msi, devid);
+# endif
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 int
 kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t arg)
 {
@@ -632,10 +664,15 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 		return kvm_ioctl_decode_set_gsi_routing(tcp, arg);
 #endif
 
-# ifdef KVM_CREATE_IRQCHIP
+#if defined KVM_SIGNAL_MSI && defined HAVE_STRUCT_KVM_MSI
+	case KVM_SIGNAL_MSI:
+		return kvm_ioctl_decode_signal_msi(tcp, arg);
+#endif
+
+#ifdef KVM_CREATE_IRQCHIP
 	case KVM_CREATE_IRQCHIP:
 		return RVAL_IOCTL_DECODED;
-# endif
+#endif
 
 	case KVM_GET_VCPU_MMAP_SIZE:
 	case KVM_GET_API_VERSION:

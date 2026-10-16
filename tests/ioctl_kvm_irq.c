@@ -269,6 +269,59 @@ locked:
 	       full_routing->nr, errstr);
 #endif
 
+#if defined KVM_SIGNAL_MSI && defined HAVE_STRUCT_KVM_MSI
+	/* KVM_SIGNAL_MSI */
+	sys_ioctl(-1, KVM_SIGNAL_MSI, 0);
+	printf("ioctl(-1, KVM_SIGNAL_MSI, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_SIGNAL_MSI, magic);
+	printf("ioctl(-1, KVM_SIGNAL_MSI, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_msi msi = {
+		.address_lo = 0xfee00000,
+		.address_hi = 0,
+		.data = 0x4020,
+		.flags = 0,
+# ifdef HAVE_STRUCT_KVM_MSI_DEVID
+		.devid = 0,
+# endif
+	};
+	sys_ioctl(-1, KVM_SIGNAL_MSI, (uintptr_t) &msi);
+	printf("ioctl(-1, KVM_SIGNAL_MSI, {address_lo=0xfee00000, address_hi=0"
+	       ", data=0x4020, flags=0"
+# ifdef HAVE_STRUCT_KVM_MSI_DEVID
+	       ", devid=0"
+# endif
+	       "}) = %s" INJSTR "\n", errstr);
+
+	msi.address_lo = 0xfee01000;
+	msi.data = 0x4021;
+# ifdef HAVE_STRUCT_KVM_MSI_DEVID
+	msi.devid = 0x100;
+# endif
+
+# ifdef KVM_MSI_VALID_DEVID
+	msi.flags = KVM_MSI_VALID_DEVID;
+	sys_ioctl(-1, KVM_SIGNAL_MSI, (uintptr_t) &msi);
+	printf("ioctl(-1, KVM_SIGNAL_MSI, {address_lo=0xfee01000, address_hi=0"
+	       ", data=0x4021, flags=KVM_MSI_VALID_DEVID"
+#  ifdef HAVE_STRUCT_KVM_MSI_DEVID
+	       ", devid=256"
+#  endif
+	       "}) = %s" INJSTR "\n", errstr);
+# endif
+
+	msi.flags = 0x2;
+	sys_ioctl(-1, KVM_SIGNAL_MSI, (uintptr_t) &msi);
+	printf("ioctl(-1, KVM_SIGNAL_MSI, {address_lo=0xfee01000, address_hi=0"
+	       ", data=0x4021, flags=0x2 /* KVM_MSI_??? */"
+# ifdef HAVE_STRUCT_KVM_MSI_DEVID
+	       ", devid=256"
+# endif
+	       "}) = %s" INJSTR "\n", errstr);
+#endif
+
 	puts("+++ exited with 0 +++");
 	return 0;
 }
