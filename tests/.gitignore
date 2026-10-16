@@ -413,6 +413,8 @@ ioctl_kd-success-s1024
 ioctl_kd-success-s1024-Xabbrev
 ioctl_kd-success-s1024-Xraw
 ioctl_kd-success-s1024-Xverbose
+ioctl_kvm_irq
+ioctl_kvm_irq-success
 ioctl_kvm_run
 ioctl_kvm_run-v
 ioctl_kvm_run_auxstr_vcpu

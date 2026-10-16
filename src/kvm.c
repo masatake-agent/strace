@@ -445,6 +445,11 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 		tcp->flags |= TCP_AFTER_KVM_RUN;
 		return kvm_ioctl_decode_run(tcp);
 
+# ifdef KVM_CREATE_IRQCHIP
+	case KVM_CREATE_IRQCHIP:
+		return RVAL_IOCTL_DECODED;
+# endif
+
 	case KVM_GET_VCPU_MMAP_SIZE:
 	case KVM_GET_API_VERSION:
 	default:
