@@ -402,6 +402,51 @@ kvm_ioctl_decode_run(struct tcb *const tcp)
 	return r;
 }
 
+#if defined KVM_IRQ_LINE || defined KVM_IRQ_LINE_STATUS
+static int
+kvm_ioctl_decode_irq_line(struct tcb *const tcp, const unsigned int code,
+			  const kernel_ulong_t arg)
+{
+	struct kvm_irq_level irq_level;
+
+	if (entering(tcp)) {
+		tprints_arg_next_name("argp");
+		if (umove_or_printaddr(tcp, arg, &irq_level))
+			return RVAL_IOCTL_DECODED;
+
+		tprint_struct_begin();
+		tprint_union_begin();
+		PRINT_FIELD_U(irq_level, irq);
+
+# ifdef KVM_IRQ_LINE
+		if (code == KVM_IRQ_LINE) {
+			tprint_union_end();
+			tprint_struct_next();
+			PRINT_FIELD_U(irq_level, level);
+			tprint_struct_end();
+			return RVAL_IOCTL_DECODED;
+		}
+# endif
+
+		set_tcb_priv_ulong(tcp, irq_level.level);
+		return 0;
+	}
+
+	if (!syserror(tcp) && !umove(tcp, arg, &irq_level)) {
+		tprint_union_next();
+		PRINT_FIELD_D(irq_level, status);
+	}
+
+	tprint_union_end();
+	tprint_struct_next();
+	irq_level.level = get_tcb_priv_ulong(tcp);
+	PRINT_FIELD_U(irq_level, level);
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 int
 kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t arg)
 {
@@ -444,6 +489,16 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 	case KVM_RUN:
 		tcp->flags |= TCP_AFTER_KVM_RUN;
 		return kvm_ioctl_decode_run(tcp);
+
+#ifdef KVM_IRQ_LINE
+	case KVM_IRQ_LINE:
+#endif
+#ifdef KVM_IRQ_LINE_STATUS
+	case KVM_IRQ_LINE_STATUS:
+#endif
+#if defined KVM_IRQ_LINE || defined KVM_IRQ_LINE_STATUS
+		return kvm_ioctl_decode_irq_line(tcp, code, arg);
+#endif
 
 # ifdef KVM_CREATE_IRQCHIP
 	case KVM_CREATE_IRQCHIP:

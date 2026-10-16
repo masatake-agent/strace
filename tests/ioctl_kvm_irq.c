@@ -69,6 +69,46 @@ locked:
 	sys_ioctl(-1, KVM_CREATE_IRQCHIP, magic);
 	printf("ioctl(-1, KVM_CREATE_IRQCHIP) = %s" INJSTR "\n", errstr);
 
+#ifdef KVM_IRQ_LINE
+	/* KVM_IRQ_LINE */
+	sys_ioctl(-1, KVM_IRQ_LINE, 0);
+	printf("ioctl(-1, KVM_IRQ_LINE, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_IRQ_LINE, magic);
+	printf("ioctl(-1, KVM_IRQ_LINE, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_irq_level irq_level = {
+		.irq = 23,
+		.level = 1,
+	};
+	sys_ioctl(-1, KVM_IRQ_LINE, (uintptr_t) &irq_level);
+	printf("ioctl(-1, KVM_IRQ_LINE, {{irq=%u}, level=%u}) = %s" INJSTR "\n",
+	       irq_level.irq, irq_level.level, errstr);
+#endif
+
+#ifdef KVM_IRQ_LINE_STATUS
+	/* KVM_IRQ_LINE_STATUS */
+	sys_ioctl(-1, KVM_IRQ_LINE_STATUS, 0);
+	printf("ioctl(-1, KVM_IRQ_LINE_STATUS, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_IRQ_LINE_STATUS, magic);
+	printf("ioctl(-1, KVM_IRQ_LINE_STATUS, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	irq_level.irq = 23;
+	irq_level.level = 1;
+	sys_ioctl(-1, KVM_IRQ_LINE_STATUS, (uintptr_t) &irq_level);
+# ifdef INJECT_RETVAL
+	printf("ioctl(-1, KVM_IRQ_LINE_STATUS, {{irq=%u, status=%d}, level=%u})"
+	       " = %s" INJSTR "\n",
+	       irq_level.irq, irq_level.status, irq_level.level, errstr);
+# else
+	printf("ioctl(-1, KVM_IRQ_LINE_STATUS, {{irq=%u}, level=%u}) = %s\n",
+	       irq_level.irq, irq_level.level, errstr);
+# endif
+#endif
+
 	puts("+++ exited with 0 +++");
 	return 0;
 }
