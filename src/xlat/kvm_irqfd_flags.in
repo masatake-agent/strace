@@ -1,0 +1,4 @@
+#From include/uapi/linux/kvm.h
+#Prefix KVM_IRQFD_FLAG_
+KVM_IRQFD_FLAG_DEASSIGN 1 << 0
+KVM_IRQFD_FLAG_RESAMPLE 1 << 1

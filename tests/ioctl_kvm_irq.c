@@ -20,6 +20,13 @@
 # include <sys/ioctl.h>
 # include <linux/kvm.h>
 
+# ifndef KVM_IRQFD_FLAG_DEASSIGN
+#  define KVM_IRQFD_FLAG_DEASSIGN (1 << 0)
+# endif
+# ifndef KVM_IRQFD_FLAG_RESAMPLE
+#  define KVM_IRQFD_FLAG_RESAMPLE (1 << 1)
+# endif
+
 # ifdef INJECT_RETVAL
 #  define INJSTR " (INJECTED)"
 # else
@@ -616,6 +623,55 @@ locked:
 	printf("ioctl(-1, KVM_SET_LAPIC, ");
 	print_lapic(&lapic);
 	printf(") = %s" INJSTR "\n", errstr);
+#endif
+
+#if defined HAVE_STRUCT_KVM_IRQFD && defined KVM_IRQFD
+	/* KVM_IRQFD */
+	sys_ioctl(-1, KVM_IRQFD, 0);
+	printf("ioctl(-1, KVM_IRQFD, NULL)    = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_IRQFD, magic);
+	printf("ioctl(-1, KVM_IRQFD, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_irqfd irqfd;
+	memset(&irqfd, 0, sizeof(irqfd));
+	irqfd.fd = -1;
+	irqfd.gsi = 5;
+	irqfd.flags = 0;
+
+	sys_ioctl(-1, KVM_IRQFD, (uintptr_t) &irqfd);
+	printf("ioctl(-1, KVM_IRQFD, {fd=-1, gsi=5, flags=0}) = %s" INJSTR "\n",
+	       errstr);
+
+	irqfd.fd = -2;
+	irqfd.gsi = 7;
+	irqfd.flags = KVM_IRQFD_FLAG_DEASSIGN;
+
+	sys_ioctl(-1, KVM_IRQFD, (uintptr_t) &irqfd);
+	printf("ioctl(-1, KVM_IRQFD, {fd=-2, gsi=7"
+	       ", flags=KVM_IRQFD_FLAG_DEASSIGN}) = %s" INJSTR "\n", errstr);
+
+# ifdef HAVE_STRUCT_KVM_IRQFD_RESAMPLEFD
+	irqfd.fd = -3;
+	irqfd.gsi = 9;
+	irqfd.flags = KVM_IRQFD_FLAG_RESAMPLE;
+	irqfd.resamplefd = -4;
+
+	sys_ioctl(-1, KVM_IRQFD, (uintptr_t) &irqfd);
+	printf("ioctl(-1, KVM_IRQFD, {fd=-3, gsi=9"
+	       ", flags=KVM_IRQFD_FLAG_RESAMPLE, resamplefd=-4}) = %s" INJSTR "\n",
+	       errstr);
+# endif
+
+	irqfd.fd = -5;
+	irqfd.gsi = 11;
+	irqfd.flags = 0x8;
+
+	sys_ioctl(-1, KVM_IRQFD, (uintptr_t) &irqfd);
+	printf("ioctl(-1, KVM_IRQFD, {fd=-5, gsi=11"
+	       ", flags=0x8 /* KVM_IRQFD_FLAG_??? */}) = %s" INJSTR "\n",
+	       errstr);
 #endif
 
 	puts("+++ exited with 0 +++");

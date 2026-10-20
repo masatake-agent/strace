@@ -630,6 +630,35 @@ kvm_ioctl_decode_signal_msi(struct tcb *const tcp, const kernel_ulong_t arg)
 }
 #endif
 
+#if defined KVM_IRQFD && defined HAVE_STRUCT_KVM_IRQFD
+# include "xlat/kvm_irqfd_flags.h"
+static int
+kvm_ioctl_decode_irqfd(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct kvm_irqfd irqfd;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &irqfd))
+		return RVAL_IOCTL_DECODED;
+
+	tprint_struct_begin();
+	PRINT_FIELD_FD(irqfd, fd, tcp);
+	tprint_struct_next();
+	PRINT_FIELD_U(irqfd, gsi);
+	tprint_struct_next();
+	PRINT_FIELD_FLAGS(irqfd, flags, kvm_irqfd_flags, "KVM_IRQFD_FLAG_???");
+# ifdef HAVE_STRUCT_KVM_IRQFD_RESAMPLEFD
+	if (irqfd.flags & KVM_IRQFD_FLAG_RESAMPLE) {
+		tprint_struct_next();
+		PRINT_FIELD_FD(irqfd, resamplefd, tcp);
+	}
+# endif
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 #if defined HAVE_STRUCT_KVM_IRQCHIP && \
     (defined KVM_GET_IRQCHIP || defined KVM_SET_IRQCHIP)
 # if defined HAVE_STRUCT_KVM_PIC_STATE && \
@@ -861,6 +890,11 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 #if defined KVM_SIGNAL_MSI && defined HAVE_STRUCT_KVM_MSI
 	case KVM_SIGNAL_MSI:
 		return kvm_ioctl_decode_signal_msi(tcp, arg);
+#endif
+
+#if defined KVM_IRQFD && defined HAVE_STRUCT_KVM_IRQFD
+	case KVM_IRQFD:
+		return kvm_ioctl_decode_irqfd(tcp, arg);
 #endif
 
 #ifdef KVM_CREATE_IRQCHIP
