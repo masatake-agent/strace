@@ -320,6 +320,30 @@ kvm_ioctl_decode_sregs(struct tcb *const tcp, const unsigned int code,
 }
 # endif /* HAVE_STRUCT_KVM_SREGS */
 
+#if defined HAVE_STRUCT_KVM_LAPIC_STATE && \
+    (defined KVM_GET_LAPIC || defined KVM_SET_LAPIC)
+static int
+kvm_ioctl_decode_lapic(struct tcb *const tcp, const unsigned int code,
+		       const kernel_ulong_t arg)
+{
+	struct kvm_lapic_state lapic;
+
+# ifdef KVM_GET_LAPIC
+	if (code == KVM_GET_LAPIC && entering(tcp))
+		return 0;
+# endif
+
+	tprints_arg_next_name("argp");
+	if (!umove_or_printaddr(tcp, arg, &lapic)) {
+		tprint_struct_begin();
+		PRINT_FIELD_ARRAY(lapic, regs, tcp, print_xint_array_member);
+		tprint_struct_end();
+	}
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif /* HAVE_STRUCT_KVM_LAPIC_STATE */
+
 # include "xlat/kvm_cap.h"
 static int
 kvm_ioctl_decode_check_extension(struct tcb *const tcp, const unsigned int code,
@@ -853,6 +877,17 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 	case KVM_SET_IRQCHIP:
 # endif
 		return kvm_ioctl_decode_irqchip(tcp, code, arg);
+#endif
+
+#if defined HAVE_STRUCT_KVM_LAPIC_STATE && \
+    (defined KVM_GET_LAPIC || defined KVM_SET_LAPIC)
+# ifdef KVM_GET_LAPIC
+	case KVM_GET_LAPIC:
+# endif
+# ifdef KVM_SET_LAPIC
+	case KVM_SET_LAPIC:
+# endif
+		return kvm_ioctl_decode_lapic(tcp, code, arg);
 #endif
 
 	case KVM_GET_VCPU_MMAP_SIZE:

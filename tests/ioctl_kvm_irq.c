@@ -85,6 +85,19 @@ print_ioapic(const struct kvm_ioapic_state *const ioapic)
 # endif
 #endif
 
+#if defined HAVE_STRUCT_KVM_LAPIC_STATE && \
+    (defined KVM_GET_LAPIC || defined KVM_SET_LAPIC)
+static void
+print_lapic(const struct kvm_lapic_state *const lapic)
+{
+	printf("{regs=[");
+	for (unsigned int i = 0; i < 32; i++) {
+		printf("%s%#x", i ? ", " : "", (uint8_t) lapic->regs[i]);
+	}
+	printf(", ...]}");
+}
+#endif
+
 int
 main(int argc, char *argv[])
 {
@@ -560,6 +573,49 @@ locked:
 	sys_ioctl(-1, KVM_SET_IRQCHIP, (uintptr_t) &irqchip);
 	printf("ioctl(-1, KVM_SET_IRQCHIP, {chip_id=0x3 /* KVM_IRQCHIP_??? */}) = %s"
 	       INJSTR "\n", errstr);
+#endif
+
+#if defined HAVE_STRUCT_KVM_LAPIC_STATE && defined KVM_GET_LAPIC
+	/* KVM_GET_LAPIC */
+	sys_ioctl(-1, KVM_GET_LAPIC, 0);
+	printf("ioctl(-1, KVM_GET_LAPIC, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_GET_LAPIC, magic);
+	printf("ioctl(-1, KVM_GET_LAPIC, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_lapic_state lapic;
+	memset(&lapic, 0, sizeof(lapic));
+	lapic.regs[0] = 0x12;
+	lapic.regs[1] = 0x34;
+
+	sys_ioctl(-1, KVM_GET_LAPIC, (uintptr_t) &lapic);
+# ifdef INJECT_RETVAL
+	printf("ioctl(-1, KVM_GET_LAPIC, ");
+	print_lapic(&lapic);
+	printf(") = %s" INJSTR "\n", errstr);
+# else
+	printf("ioctl(-1, KVM_GET_LAPIC, %p) = %s\n", &lapic, errstr);
+# endif
+#endif
+
+#if defined HAVE_STRUCT_KVM_LAPIC_STATE && defined KVM_SET_LAPIC
+	/* KVM_SET_LAPIC */
+	sys_ioctl(-1, KVM_SET_LAPIC, 0);
+	printf("ioctl(-1, KVM_SET_LAPIC, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_SET_LAPIC, magic);
+	printf("ioctl(-1, KVM_SET_LAPIC, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	memset(&lapic, 0, sizeof(lapic));
+	lapic.regs[0] = 0x56;
+	lapic.regs[1] = 0x78;
+
+	sys_ioctl(-1, KVM_SET_LAPIC, (uintptr_t) &lapic);
+	printf("ioctl(-1, KVM_SET_LAPIC, ");
+	print_lapic(&lapic);
+	printf(") = %s" INJSTR "\n", errstr);
 #endif
 
 	puts("+++ exited with 0 +++");
