@@ -1,0 +1,5 @@
+#From arch/x86/include/uapi/asm/kvm.h
+#Prefix KVM_IRQCHIP_
+KVM_IRQCHIP_PIC_MASTER 0
+KVM_IRQCHIP_PIC_SLAVE 1
+KVM_IRQCHIP_IOAPIC 2

@@ -15,6 +15,7 @@
 # include <inttypes.h>
 # include <stdio.h>
 # include <stdlib.h>
+# include <string.h>
 # include <unistd.h>
 # include <sys/ioctl.h>
 # include <linux/kvm.h>
@@ -34,6 +35,55 @@ sys_ioctl(kernel_long_t fd, kernel_ulong_t cmd, kernel_ulong_t arg)
 	errstr = sprintrc(rc);
 	return rc;
 }
+
+#if defined HAVE_STRUCT_KVM_IRQCHIP && \
+    (defined KVM_GET_IRQCHIP || defined KVM_SET_IRQCHIP)
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+static void
+print_pic(const struct kvm_pic_state *const pic)
+{
+	printf("{last_irr=%u, irr=%u, imr=%u, isr=%u, priority_add=%u"
+	       ", irq_base=%u, read_reg_select=%u, poll=%u, special_mask=%u"
+	       ", init_state=%u, auto_eoi=%u, rotate_on_auto_eoi=%u"
+	       ", special_fully_nested_mode=%u, init4=%u, elcr=%u"
+	       ", elcr_mask=%u}",
+	       pic->last_irr, pic->irr, pic->imr, pic->isr, pic->priority_add,
+	       pic->irq_base, pic->read_reg_select, pic->poll,
+	       pic->special_mask, pic->init_state, pic->auto_eoi,
+	       pic->rotate_on_auto_eoi, pic->special_fully_nested_mode,
+	       pic->init4, pic->elcr, pic->elcr_mask);
+}
+# endif
+
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+static void
+print_ioapic(const struct kvm_ioapic_state *const ioapic)
+{
+	printf("{base_address=%#016" PRIx64 ", ioregsel=%u, id=%u, irr=%u"
+	       ", redirtbl=[",
+	       (uint64_t) ioapic->base_address, ioapic->ioregsel,
+	       ioapic->id, ioapic->irr);
+	for (unsigned int i = 0; i < 24; i++) {
+		printf("%s{fields={vector=%u, delivery_mode=%u, dest_mode=%u"
+		       ", delivery_status=%u, polarity=%u, remote_irr=%u"
+		       ", trig_mode=%u, mask=%u, dest_id=%u}}",
+		       i ? ", " : "",
+		       ioapic->redirtbl[i].fields.vector,
+		       ioapic->redirtbl[i].fields.delivery_mode,
+		       ioapic->redirtbl[i].fields.dest_mode,
+		       ioapic->redirtbl[i].fields.delivery_status,
+		       ioapic->redirtbl[i].fields.polarity,
+		       ioapic->redirtbl[i].fields.remote_irr,
+		       ioapic->redirtbl[i].fields.trig_mode,
+		       ioapic->redirtbl[i].fields.mask,
+		       ioapic->redirtbl[i].fields.dest_id);
+	}
+	printf("]}");
+}
+# endif
+#endif
 
 int
 main(int argc, char *argv[])
@@ -320,6 +370,196 @@ locked:
 	       ", devid=256"
 # endif
 	       "}) = %s" INJSTR "\n", errstr);
+#endif
+#if defined HAVE_STRUCT_KVM_IRQCHIP && defined KVM_GET_IRQCHIP
+	/* KVM_GET_IRQCHIP */
+	sys_ioctl(-1, KVM_GET_IRQCHIP, 0);
+	printf("ioctl(-1, KVM_GET_IRQCHIP, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_GET_IRQCHIP, magic);
+	printf("ioctl(-1, KVM_GET_IRQCHIP, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_irqchip irqchip = {
+		.chip_id = 0, /* KVM_IRQCHIP_PIC_MASTER */
+	};
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	irqchip.chip.pic = (struct kvm_pic_state) {
+		.last_irr = 1,
+		.irr = 2,
+		.imr = 3,
+		.isr = 4,
+		.priority_add = 5,
+		.irq_base = 6,
+		.read_reg_select = 7,
+		.poll = 8,
+		.special_mask = 9,
+		.init_state = 10,
+		.auto_eoi = 11,
+		.rotate_on_auto_eoi = 12,
+		.special_fully_nested_mode = 13,
+		.init4 = 14,
+		.elcr = 15,
+		.elcr_mask = 16,
+	};
+# endif
+
+	sys_ioctl(-1, KVM_GET_IRQCHIP, (uintptr_t) &irqchip);
+# ifdef INJECT_RETVAL
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_MASTER");
+#  if defined HAVE_STRUCT_KVM_PIC_STATE && \
+      defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	printf(", chip={pic=");
+	print_pic(&irqchip.chip.pic);
+	printf("}");
+#  endif
+	printf("}) = %s" INJSTR "\n", errstr);
+# else
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_MASTER}) = %s\n",
+	       errstr);
+# endif
+
+	irqchip.chip_id = 1; /* KVM_IRQCHIP_PIC_SLAVE */
+	sys_ioctl(-1, KVM_GET_IRQCHIP, (uintptr_t) &irqchip);
+# ifdef INJECT_RETVAL
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_SLAVE");
+#  if defined HAVE_STRUCT_KVM_PIC_STATE && \
+      defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	printf(", chip={pic=");
+	print_pic(&irqchip.chip.pic);
+	printf("}");
+#  endif
+	printf("}) = %s" INJSTR "\n", errstr);
+# else
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_SLAVE}) = %s\n",
+	       errstr);
+# endif
+
+	irqchip.chip_id = 2; /* KVM_IRQCHIP_IOAPIC */
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+	memset(&irqchip.chip.ioapic, 0, sizeof(irqchip.chip.ioapic));
+	irqchip.chip.ioapic.base_address = 0xfec00000;
+	irqchip.chip.ioapic.ioregsel = 1;
+	irqchip.chip.ioapic.id = 2;
+	irqchip.chip.ioapic.irr = 3;
+	irqchip.chip.ioapic.redirtbl[0].fields.vector = 0x20;
+	irqchip.chip.ioapic.redirtbl[0].fields.delivery_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.dest_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.delivery_status = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.polarity = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.remote_irr = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.trig_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.mask = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.dest_id = 0x55;
+# endif
+
+	sys_ioctl(-1, KVM_GET_IRQCHIP, (uintptr_t) &irqchip);
+# ifdef INJECT_RETVAL
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_IOAPIC");
+#  if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+      defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+	printf(", chip={ioapic=");
+	print_ioapic(&irqchip.chip.ioapic);
+	printf("}");
+#  endif
+	printf("}) = %s" INJSTR "\n", errstr);
+# else
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=KVM_IRQCHIP_IOAPIC}) = %s\n",
+	       errstr);
+# endif
+
+	irqchip.chip_id = 3;
+	sys_ioctl(-1, KVM_GET_IRQCHIP, (uintptr_t) &irqchip);
+	printf("ioctl(-1, KVM_GET_IRQCHIP, {chip_id=0x3 /* KVM_IRQCHIP_??? */}) = %s"
+	       INJSTR "\n", errstr);
+#endif
+
+#if defined HAVE_STRUCT_KVM_IRQCHIP && defined KVM_SET_IRQCHIP
+	/* KVM_SET_IRQCHIP */
+	sys_ioctl(-1, KVM_SET_IRQCHIP, 0);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_SET_IRQCHIP, magic);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	irqchip.chip_id = 0; /* KVM_IRQCHIP_PIC_MASTER */
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	irqchip.chip.pic = (struct kvm_pic_state) {
+		.last_irr = 1,
+		.irr = 2,
+		.imr = 3,
+		.isr = 4,
+		.priority_add = 5,
+		.irq_base = 6,
+		.read_reg_select = 7,
+		.poll = 8,
+		.special_mask = 9,
+		.init_state = 10,
+		.auto_eoi = 11,
+		.rotate_on_auto_eoi = 12,
+		.special_fully_nested_mode = 13,
+		.init4 = 14,
+		.elcr = 15,
+		.elcr_mask = 16,
+	};
+# endif
+	sys_ioctl(-1, KVM_SET_IRQCHIP, (uintptr_t) &irqchip);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_MASTER");
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	printf(", chip={pic=");
+	print_pic(&irqchip.chip.pic);
+	printf("}");
+# endif
+	printf("}) = %s" INJSTR "\n", errstr);
+
+	irqchip.chip_id = 1; /* KVM_IRQCHIP_PIC_SLAVE */
+	sys_ioctl(-1, KVM_SET_IRQCHIP, (uintptr_t) &irqchip);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, {chip_id=KVM_IRQCHIP_PIC_SLAVE");
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	printf(", chip={pic=");
+	print_pic(&irqchip.chip.pic);
+	printf("}");
+# endif
+	printf("}) = %s" INJSTR "\n", errstr);
+
+	irqchip.chip_id = 2; /* KVM_IRQCHIP_IOAPIC */
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+	memset(&irqchip.chip.ioapic, 0, sizeof(irqchip.chip.ioapic));
+	irqchip.chip.ioapic.base_address = 0xfec00000;
+	irqchip.chip.ioapic.ioregsel = 1;
+	irqchip.chip.ioapic.id = 2;
+	irqchip.chip.ioapic.irr = 3;
+	irqchip.chip.ioapic.redirtbl[0].fields.vector = 0x20;
+	irqchip.chip.ioapic.redirtbl[0].fields.delivery_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.dest_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.delivery_status = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.polarity = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.remote_irr = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.trig_mode = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.mask = 1;
+	irqchip.chip.ioapic.redirtbl[0].fields.dest_id = 0x55;
+# endif
+	sys_ioctl(-1, KVM_SET_IRQCHIP, (uintptr_t) &irqchip);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, {chip_id=KVM_IRQCHIP_IOAPIC");
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+	printf(", chip={ioapic=");
+	print_ioapic(&irqchip.chip.ioapic);
+	printf("}");
+# endif
+	printf("}) = %s" INJSTR "\n", errstr);
+
+	irqchip.chip_id = 3;
+	sys_ioctl(-1, KVM_SET_IRQCHIP, (uintptr_t) &irqchip);
+	printf("ioctl(-1, KVM_SET_IRQCHIP, {chip_id=0x3 /* KVM_IRQCHIP_??? */}) = %s"
+	       INJSTR "\n", errstr);
 #endif
 
 	puts("+++ exited with 0 +++");

@@ -606,6 +606,176 @@ kvm_ioctl_decode_signal_msi(struct tcb *const tcp, const kernel_ulong_t arg)
 }
 #endif
 
+#if defined HAVE_STRUCT_KVM_IRQCHIP && \
+    (defined KVM_GET_IRQCHIP || defined KVM_SET_IRQCHIP)
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+static void
+kvm_ioctl_decode_pic_state(struct tcb *const tcp,
+			   const struct kvm_pic_state *const pic_state)
+{
+	tprint_struct_begin();
+	PRINT_FIELD_U(*pic_state, last_irr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, irr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, imr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, isr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, priority_add);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, irq_base);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, read_reg_select);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, poll);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, special_mask);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, init_state);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, auto_eoi);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, rotate_on_auto_eoi);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, special_fully_nested_mode);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, init4);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, elcr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*pic_state, elcr_mask);
+	tprint_struct_end();
+}
+# endif
+
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+static bool
+print_kvm_ioapic_redir_entry(struct tcb *const tcp, void *const elem_buf,
+			     const size_t elem_size, void *const opaque_data)
+{
+	const typeof_field(struct kvm_ioapic_state, redirtbl[0]) *const entry =
+		elem_buf;
+
+	tprint_union_begin();
+	tprints_field_name("fields");
+	tprint_struct_begin();
+	PRINT_FIELD_U(entry->fields, vector);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, delivery_mode, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, dest_mode, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, delivery_status, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, polarity, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, remote_irr, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, trig_mode, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U_CAST(entry->fields, mask, unsigned);
+	tprint_struct_next();
+	PRINT_FIELD_U(entry->fields, dest_id);
+	tprint_struct_end();
+	tprint_union_end();
+
+	return true;
+}
+
+static void
+kvm_ioctl_decode_ioapic_state(struct tcb *const tcp,
+			      const struct kvm_ioapic_state *const ioapic_state)
+{
+	tprint_struct_begin();
+	PRINT_FIELD_0X(*ioapic_state, base_address);
+	tprint_struct_next();
+	PRINT_FIELD_U(*ioapic_state, ioregsel);
+	tprint_struct_next();
+	PRINT_FIELD_U(*ioapic_state, id);
+	tprint_struct_next();
+	PRINT_FIELD_U(*ioapic_state, irr);
+	tprint_struct_next();
+	PRINT_FIELD_ARRAY(*ioapic_state, redirtbl, tcp,
+			  print_kvm_ioapic_redir_entry);
+	tprint_struct_end();
+}
+# endif
+
+static void
+kvm_ioctl_decode_irqchip_chip(struct tcb *const tcp,
+			      const struct kvm_irqchip *const irqchip)
+{
+	switch (irqchip->chip_id) {
+# if defined HAVE_STRUCT_KVM_PIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_PIC
+	case KVM_IRQCHIP_PIC_MASTER:
+	case KVM_IRQCHIP_PIC_SLAVE:
+		tprint_struct_next();
+		tprints_field_name("chip");
+		tprint_union_begin();
+		tprints_field_name("pic");
+		kvm_ioctl_decode_pic_state(tcp, &irqchip->chip.pic);
+		tprint_union_end();
+		break;
+# endif
+# if defined HAVE_STRUCT_KVM_IOAPIC_STATE && \
+     defined HAVE_STRUCT_KVM_IRQCHIP_CHIP_IOAPIC
+	case KVM_IRQCHIP_IOAPIC:
+		tprint_struct_next();
+		tprints_field_name("chip");
+		tprint_union_begin();
+		tprints_field_name("ioapic");
+		kvm_ioctl_decode_ioapic_state(tcp, &irqchip->chip.ioapic);
+		tprint_union_end();
+		break;
+# endif
+	default:
+		break;
+	}
+}
+
+# include "xlat/kvm_irqchip.h"
+
+static int
+kvm_ioctl_decode_irqchip(struct tcb *const tcp, const unsigned int code,
+			 const kernel_ulong_t arg)
+{
+	struct kvm_irqchip irqchip;
+
+	if (entering(tcp)) {
+		tprints_arg_next_name("argp");
+		if (umove_or_printaddr(tcp, arg, &irqchip))
+			return RVAL_IOCTL_DECODED;
+
+		tprint_struct_begin();
+		PRINT_FIELD_XVAL(irqchip, chip_id, kvm_irqchip,
+				 "KVM_IRQCHIP_???");
+
+# ifdef KVM_SET_IRQCHIP
+		if (code == KVM_SET_IRQCHIP) {
+			kvm_ioctl_decode_irqchip_chip(tcp, &irqchip);
+			tprint_struct_end();
+			return RVAL_IOCTL_DECODED;
+		}
+# endif
+
+		set_tcb_priv_ulong(tcp, irqchip.chip_id);
+		return 0;
+	}
+
+	if (!syserror(tcp) && !umove(tcp, arg, &irqchip)) {
+		irqchip.chip_id = get_tcb_priv_ulong(tcp);
+		kvm_ioctl_decode_irqchip_chip(tcp, &irqchip);
+	}
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 int
 kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t arg)
 {
@@ -672,6 +842,17 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 #ifdef KVM_CREATE_IRQCHIP
 	case KVM_CREATE_IRQCHIP:
 		return RVAL_IOCTL_DECODED;
+#endif
+
+#if defined HAVE_STRUCT_KVM_IRQCHIP && \
+    (defined KVM_GET_IRQCHIP || defined KVM_SET_IRQCHIP)
+# ifdef KVM_GET_IRQCHIP
+	case KVM_GET_IRQCHIP:
+# endif
+# ifdef KVM_SET_IRQCHIP
+	case KVM_SET_IRQCHIP:
+# endif
+		return kvm_ioctl_decode_irqchip(tcp, code, arg);
 #endif
 
 	case KVM_GET_VCPU_MMAP_SIZE:

@@ -16,6 +16,7 @@ Noteworthy changes in release ?.? (????-??-??)
   * Implemented decoding of KVM_IRQ_LINE and KVM_IRQ_LINE_STATUS ioctl commands.
   * Implemented decoding of KVM_SET_GSI_ROUTING ioctl command.
   * Implemented decoding of KVM_SIGNAL_MSI ioctl command.
+  * Implemented decoding of KVM_{GET,SET}_IRQCHIP ioctl commands.
 
 * Bug fixes
   * Fixed a tracing failure during process termination caused by mistaking
