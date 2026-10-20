@@ -527,6 +527,7 @@ AC_CHECK_TYPES(m4_normalize([
 AC_CHECK_TYPES(m4_normalize([
 	struct kvm_cpuid2,
 	struct kvm_ioapic_state,
+	struct kvm_ioeventfd,
 	struct kvm_irq_routing,
 	struct kvm_irqchip,
 	struct kvm_irqfd,

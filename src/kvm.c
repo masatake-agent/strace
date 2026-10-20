@@ -659,6 +659,34 @@ kvm_ioctl_decode_irqfd(struct tcb *const tcp, const kernel_ulong_t arg)
 }
 #endif
 
+#if defined KVM_IOEVENTFD && defined HAVE_STRUCT_KVM_IOEVENTFD
+# include "xlat/kvm_ioeventfd_flags.h"
+static int
+kvm_ioctl_decode_ioeventfd(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct kvm_ioeventfd ioeventfd;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &ioeventfd))
+		return RVAL_IOCTL_DECODED;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(ioeventfd, datamatch);
+	tprint_struct_next();
+	PRINT_FIELD_X(ioeventfd, addr);
+	tprint_struct_next();
+	PRINT_FIELD_U(ioeventfd, len);
+	tprint_struct_next();
+	PRINT_FIELD_FD(ioeventfd, fd, tcp);
+	tprint_struct_next();
+	PRINT_FIELD_FLAGS(ioeventfd, flags, kvm_ioeventfd_flags,
+			  "KVM_IOEVENTFD_FLAG_???");
+	tprint_struct_end();
+
+	return RVAL_IOCTL_DECODED;
+}
+#endif
+
 #if defined HAVE_STRUCT_KVM_IRQCHIP && \
     (defined KVM_GET_IRQCHIP || defined KVM_SET_IRQCHIP)
 # if defined HAVE_STRUCT_KVM_PIC_STATE && \
@@ -895,6 +923,11 @@ kvm_ioctl(struct tcb *const tcp, const unsigned int code, const kernel_ulong_t a
 #if defined KVM_IRQFD && defined HAVE_STRUCT_KVM_IRQFD
 	case KVM_IRQFD:
 		return kvm_ioctl_decode_irqfd(tcp, arg);
+#endif
+
+#if defined KVM_IOEVENTFD && defined HAVE_STRUCT_KVM_IOEVENTFD
+	case KVM_IOEVENTFD:
+		return kvm_ioctl_decode_ioeventfd(tcp, arg);
 #endif
 
 #ifdef KVM_CREATE_IRQCHIP

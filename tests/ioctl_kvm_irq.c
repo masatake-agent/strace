@@ -27,6 +27,19 @@
 #  define KVM_IRQFD_FLAG_RESAMPLE (1 << 1)
 # endif
 
+# ifndef KVM_IOEVENTFD_FLAG_DATAMATCH
+#  define KVM_IOEVENTFD_FLAG_DATAMATCH (1 << 0)
+# endif
+# ifndef KVM_IOEVENTFD_FLAG_PIO
+#  define KVM_IOEVENTFD_FLAG_PIO (1 << 1)
+# endif
+# ifndef KVM_IOEVENTFD_FLAG_DEASSIGN
+#  define KVM_IOEVENTFD_FLAG_DEASSIGN (1 << 2)
+# endif
+# ifndef KVM_IOEVENTFD_FLAG_VIRTIO_CCW_NOTIFY
+#  define KVM_IOEVENTFD_FLAG_VIRTIO_CCW_NOTIFY (1 << 3)
+# endif
+
 # ifdef INJECT_RETVAL
 #  define INJSTR " (INJECTED)"
 # else
@@ -671,6 +684,55 @@ locked:
 	sys_ioctl(-1, KVM_IRQFD, (uintptr_t) &irqfd);
 	printf("ioctl(-1, KVM_IRQFD, {fd=-5, gsi=11"
 	       ", flags=0x8 /* KVM_IRQFD_FLAG_??? */}) = %s" INJSTR "\n",
+	       errstr);
+#endif
+
+#if defined HAVE_STRUCT_KVM_IOEVENTFD && defined KVM_IOEVENTFD
+	/* KVM_IOEVENTFD */
+	sys_ioctl(-1, KVM_IOEVENTFD, 0);
+	printf("ioctl(-1, KVM_IOEVENTFD, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, KVM_IOEVENTFD, magic);
+	printf("ioctl(-1, KVM_IOEVENTFD, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct kvm_ioeventfd ioeventfd;
+	memset(&ioeventfd, 0, sizeof(ioeventfd));
+	ioeventfd.datamatch = 0;
+	ioeventfd.addr = 0x1000;
+	ioeventfd.len = 4;
+	ioeventfd.fd = -1;
+	ioeventfd.flags = 0;
+
+	sys_ioctl(-1, KVM_IOEVENTFD, (uintptr_t) &ioeventfd);
+	printf("ioctl(-1, KVM_IOEVENTFD, {datamatch=0, addr=0x1000, len=4"
+	       ", fd=-1, flags=0}) = %s" INJSTR "\n", errstr);
+
+	ioeventfd.datamatch = 0x123456789abcdef0ULL;
+	ioeventfd.addr = 0xc000;
+	ioeventfd.len = 2;
+	ioeventfd.fd = -2;
+	ioeventfd.flags = KVM_IOEVENTFD_FLAG_DATAMATCH |
+			  KVM_IOEVENTFD_FLAG_PIO |
+			  KVM_IOEVENTFD_FLAG_DEASSIGN |
+			  KVM_IOEVENTFD_FLAG_VIRTIO_CCW_NOTIFY;
+
+	sys_ioctl(-1, KVM_IOEVENTFD, (uintptr_t) &ioeventfd);
+	printf("ioctl(-1, KVM_IOEVENTFD, {datamatch=%" PRIu64
+	       ", addr=0xc000, len=2, fd=-2"
+	       ", flags=KVM_IOEVENTFD_FLAG_DATAMATCH"
+	       "|KVM_IOEVENTFD_FLAG_PIO"
+	       "|KVM_IOEVENTFD_FLAG_DEASSIGN"
+	       "|KVM_IOEVENTFD_FLAG_VIRTIO_CCW_NOTIFY}) = %s" INJSTR "\n",
+	       (uint64_t) ioeventfd.datamatch, errstr);
+
+	memset(&ioeventfd, 0, sizeof(ioeventfd));
+	ioeventfd.fd = -3;
+	ioeventfd.flags = 0x10;
+
+	sys_ioctl(-1, KVM_IOEVENTFD, (uintptr_t) &ioeventfd);
+	printf("ioctl(-1, KVM_IOEVENTFD, {datamatch=0, addr=0, len=0"
+	       ", fd=-3, flags=0x10 /* KVM_IOEVENTFD_FLAG_??? */}) = %s" INJSTR "\n",
 	       errstr);
 #endif
 
