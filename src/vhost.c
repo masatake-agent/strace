@@ -46,6 +46,53 @@ vhost_ioctl_decode_backend_features(struct tcb *const tcp,
 	}
 }
 
+static bool
+print_vhost_memory_region(struct tcb *const tcp, void *const elem_buf,
+			  const size_t elem_size, void *const opaque)
+{
+	const struct vhost_memory_region *const region = elem_buf;
+
+	tprint_struct_begin();
+	PRINT_FIELD_X(*region, guest_phys_addr);
+	tprint_struct_next();
+	PRINT_FIELD_U(*region, memory_size);
+	tprint_struct_next();
+	PRINT_FIELD_ADDR64(*region, userspace_addr);
+	if (region->flags_padding) {
+		tprint_struct_next();
+		PRINT_FIELD_X(*region, flags_padding);
+	}
+	tprint_struct_end();
+
+	return true;
+}
+
+static void
+vhost_ioctl_decode_mem_table(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct vhost_memory memory;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &memory))
+		return;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(memory, nregions);
+	if (memory.padding) {
+		tprint_struct_next();
+		PRINT_FIELD_X(memory, padding);
+	}
+
+	struct vhost_memory_region region;
+	tprint_struct_next();
+	tprints_field_name("regions");
+	print_array(tcp, arg + offsetof(struct vhost_memory, regions),
+		    memory.nregions, &region, sizeof(region),
+		    tfetch_mem, print_vhost_memory_region, NULL);
+
+	tprint_struct_end();
+}
+
 static int
 vhost_ioctl_decode_vring_state(struct tcb *const tcp, const unsigned int code,
 			       const kernel_ulong_t arg)
@@ -130,6 +177,10 @@ vhost_ioctl(struct tcb *const tcp, const unsigned int code,
 	switch (code) {
 	case VHOST_SET_OWNER:
 	case VHOST_RESET_OWNER:
+		return RVAL_IOCTL_DECODED;
+
+	case VHOST_SET_MEM_TABLE:
+		vhost_ioctl_decode_mem_table(tcp, arg);
 		return RVAL_IOCTL_DECODED;
 
 	case VHOST_GET_FEATURES:

@@ -415,6 +415,54 @@ locked:
 	       errstr);
 # endif
 
+	/* VHOST_SET_MEM_TABLE */
+	sys_ioctl(-1, VHOST_SET_MEM_TABLE, 0);
+	printf("ioctl(-1, VHOST_SET_MEM_TABLE, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_MEM_TABLE, magic);
+	printf("ioctl(-1, VHOST_SET_MEM_TABLE, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct vhost_memory mem0 = { .nregions = 0, .padding = 0 };
+	sys_ioctl(-1, VHOST_SET_MEM_TABLE, (uintptr_t) &mem0);
+	printf("ioctl(-1, VHOST_SET_MEM_TABLE, {nregions=0, regions=[]}) = %s"
+	       INJSTR "\n", errstr);
+
+	struct vhost_memory mem_pad = { .nregions = 0, .padding = 0x42 };
+	sys_ioctl(-1, VHOST_SET_MEM_TABLE, (uintptr_t) &mem_pad);
+	printf("ioctl(-1, VHOST_SET_MEM_TABLE, {nregions=0, padding=0x42, "
+	       "regions=[]}) = %s" INJSTR "\n", errstr);
+
+	struct {
+		struct vhost_memory mem;
+		struct vhost_memory_region reg[2];
+	} mem2 = {
+		.mem = { .nregions = 2, .padding = 0 },
+		.reg = {
+			{
+				.guest_phys_addr = 0,
+				.memory_size = 0x100000,
+				.userspace_addr = 0x7f0000000000ULL,
+				.flags_padding = 0,
+			},
+			{
+				.guest_phys_addr = 0x100000,
+				.memory_size = 0x200000,
+				.userspace_addr = 0x7f0000100000ULL,
+				.flags_padding = 1,
+			},
+		},
+	};
+	sys_ioctl(-1, VHOST_SET_MEM_TABLE, (uintptr_t) &mem2);
+	printf("ioctl(-1, VHOST_SET_MEM_TABLE, {nregions=2, regions=["
+	       "{guest_phys_addr=0, memory_size=1048576, "
+	       "userspace_addr=%#llx}, "
+	       "{guest_phys_addr=0x100000, memory_size=2097152, "
+	       "userspace_addr=%#llx, flags_padding=0x1}]}) = %s" INJSTR "\n",
+	       (unsigned long long) mem2.reg[0].userspace_addr,
+	       (unsigned long long) mem2.reg[1].userspace_addr,
+	       errstr);
+
 	puts("+++ exited with 0 +++");
 	return 0;
 }
