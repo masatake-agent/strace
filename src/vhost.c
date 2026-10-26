@@ -83,6 +83,22 @@ vhost_ioctl_decode_vring_state(struct tcb *const tcp, const unsigned int code,
 }
 
 static void
+vhost_ioctl_decode_vring_file(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct vhost_vring_file file;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &file))
+		return;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(file, index);
+	tprint_struct_next();
+	PRINT_FIELD_FD(file, fd, tcp);
+	tprint_struct_end();
+}
+
+static void
 vhost_ioctl_decode_vring_addr(struct tcb *const tcp, const kernel_ulong_t arg)
 {
 	struct vhost_vring_addr addr;
@@ -145,6 +161,12 @@ vhost_ioctl(struct tcb *const tcp, const unsigned int code,
 
 	case VHOST_SET_VRING_ADDR:
 		vhost_ioctl_decode_vring_addr(tcp, arg);
+		return RVAL_IOCTL_DECODED;
+
+	case VHOST_SET_VRING_KICK:
+	case VHOST_SET_VRING_CALL:
+	case VHOST_SET_VRING_ERR:
+		vhost_ioctl_decode_vring_file(tcp, arg);
 		return RVAL_IOCTL_DECODED;
 
 	default:

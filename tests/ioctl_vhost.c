@@ -331,6 +331,68 @@ locked:
 	       (unsigned long long) va.log_guest_addr,
 	       errstr);
 
+	struct vhost_vring_file vf;
+
+	/* VHOST_SET_VRING_KICK */
+	sys_ioctl(-1, VHOST_SET_VRING_KICK, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_KICK, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_KICK, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_KICK, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vf.index = 0;
+	vf.fd = -1;
+	sys_ioctl(-1, VHOST_SET_VRING_KICK, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_KICK, {index=0, fd=-1}) = %s" INJSTR "\n",
+	       errstr);
+
+	vf.index = 1;
+	vf.fd = 0;
+	sys_ioctl(-1, VHOST_SET_VRING_KICK, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_KICK, {index=1, fd=0}) = %s" INJSTR "\n",
+	       errstr);
+
+	/* VHOST_SET_VRING_CALL */
+	sys_ioctl(-1, VHOST_SET_VRING_CALL, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_CALL, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_CALL, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_CALL, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vf.index = 0;
+	vf.fd = -1;
+	sys_ioctl(-1, VHOST_SET_VRING_CALL, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_CALL, {index=0, fd=-1}) = %s" INJSTR "\n",
+	       errstr);
+
+	vf.index = 1;
+	vf.fd = 0;
+	sys_ioctl(-1, VHOST_SET_VRING_CALL, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_CALL, {index=1, fd=0}) = %s" INJSTR "\n",
+	       errstr);
+
+	/* VHOST_SET_VRING_ERR */
+	sys_ioctl(-1, VHOST_SET_VRING_ERR, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_ERR, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_ERR, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_ERR, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vf.index = 0;
+	vf.fd = -1;
+	sys_ioctl(-1, VHOST_SET_VRING_ERR, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_ERR, {index=0, fd=-1}) = %s" INJSTR "\n",
+	       errstr);
+
+	vf.index = 1;
+	vf.fd = 0;
+	sys_ioctl(-1, VHOST_SET_VRING_ERR, (uintptr_t) &vf);
+	printf("ioctl(-1, VHOST_SET_VRING_ERR, {index=1, fd=0}) = %s" INJSTR "\n",
+	       errstr);
+
 	puts("+++ exited with 0 +++");
 	return 0;
 }
