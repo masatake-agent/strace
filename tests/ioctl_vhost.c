@@ -39,6 +39,10 @@
 #  define VHOST_BACKEND_F_IOTLB_BATCH 0x2
 # endif
 
+# ifndef VHOST_VRING_F_LOG
+#  define VHOST_VRING_F_LOG 0
+# endif
+
 # ifdef INJECT_RETVAL
 #  define INJSTR " (INJECTED)"
 # else
@@ -228,6 +232,104 @@ locked:
 	printf("ioctl(-1, VHOST_SET_BACKEND_FEATURES, [0x8000000000000000"
 	       " /* VHOST_BACKEND_F_??? */]) = %s" INJSTR "\n", errstr);
 # endif
+
+	struct vhost_vring_state vs;
+
+	/* VHOST_SET_VRING_NUM */
+	sys_ioctl(-1, VHOST_SET_VRING_NUM, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_NUM, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_NUM, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_NUM, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vs.index = 1;
+	vs.num = 256;
+	sys_ioctl(-1, VHOST_SET_VRING_NUM, (uintptr_t) &vs);
+	printf("ioctl(-1, VHOST_SET_VRING_NUM, {index=1, num=256}) = %s" INJSTR "\n",
+	       errstr);
+
+	/* VHOST_SET_VRING_BASE */
+	sys_ioctl(-1, VHOST_SET_VRING_BASE, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_BASE, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_BASE, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_BASE, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vs.index = 2;
+	vs.num = 123;
+	sys_ioctl(-1, VHOST_SET_VRING_BASE, (uintptr_t) &vs);
+	printf("ioctl(-1, VHOST_SET_VRING_BASE, {index=2, num=123}) = %s" INJSTR "\n",
+	       errstr);
+
+	/* VHOST_GET_VRING_BASE */
+	sys_ioctl(-1, VHOST_GET_VRING_BASE, 0);
+	printf("ioctl(-1, VHOST_GET_VRING_BASE, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_GET_VRING_BASE, magic);
+	printf("ioctl(-1, VHOST_GET_VRING_BASE, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vs.index = 3;
+	vs.num = 456;
+	if (sys_ioctl(-1, VHOST_GET_VRING_BASE, (uintptr_t) &vs) < 0) {
+		printf("ioctl(-1, VHOST_GET_VRING_BASE, {index=3}) = %s\n",
+		       errstr);
+	} else {
+		printf("ioctl(-1, VHOST_GET_VRING_BASE, {index=3, num=456}) = %s"
+		       INJSTR "\n", errstr);
+	}
+
+	/* VHOST_SET_VRING_ADDR */
+	sys_ioctl(-1, VHOST_SET_VRING_ADDR, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_ADDR, NULL) = %s" INJSTR "\n", errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_ADDR, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_ADDR, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	struct vhost_vring_addr va = {
+		.index = 0,
+		.flags = 0,
+		.desc_user_addr = 0,
+		.used_user_addr = 0,
+		.avail_user_addr = 0,
+		.log_guest_addr = 0,
+	};
+	sys_ioctl(-1, VHOST_SET_VRING_ADDR, (uintptr_t) &va);
+	printf("ioctl(-1, VHOST_SET_VRING_ADDR, {index=0, flags=0, "
+	       "desc_user_addr=NULL, used_user_addr=NULL, avail_user_addr=NULL, "
+	       "log_guest_addr=0}) = %s" INJSTR "\n", errstr);
+
+	va.index = 1;
+	va.flags = (1 << VHOST_VRING_F_LOG) | 0x2;
+	va.desc_user_addr = 0x1000;
+	va.used_user_addr = 0x2000;
+	va.avail_user_addr = 0x3000;
+	va.log_guest_addr = 0x4000;
+	sys_ioctl(-1, VHOST_SET_VRING_ADDR, (uintptr_t) &va);
+	printf("ioctl(-1, VHOST_SET_VRING_ADDR, {index=1, "
+	       "flags=1<<VHOST_VRING_F_LOG|0x2, "
+	       "desc_user_addr=%#llx, used_user_addr=%#llx, "
+	       "avail_user_addr=%#llx, log_guest_addr=%#llx}) = %s" INJSTR "\n",
+	       (unsigned long long) va.desc_user_addr,
+	       (unsigned long long) va.used_user_addr,
+	       (unsigned long long) va.avail_user_addr,
+	       (unsigned long long) va.log_guest_addr,
+	       errstr);
+
+	va.flags = 0x2;
+	sys_ioctl(-1, VHOST_SET_VRING_ADDR, (uintptr_t) &va);
+	printf("ioctl(-1, VHOST_SET_VRING_ADDR, {index=1, "
+	       "flags=0x2 /* 1<<VHOST_VRING_F_??? */, "
+	       "desc_user_addr=%#llx, used_user_addr=%#llx, "
+	       "avail_user_addr=%#llx, log_guest_addr=%#llx}) = %s" INJSTR "\n",
+	       (unsigned long long) va.desc_user_addr,
+	       (unsigned long long) va.used_user_addr,
+	       (unsigned long long) va.avail_user_addr,
+	       (unsigned long long) va.log_guest_addr,
+	       errstr);
 
 	puts("+++ exited with 0 +++");
 	return 0;

@@ -18,6 +18,7 @@
 
 # include "xlat/vhost_features.h"
 # include "xlat/vhost_backend_features.h"
+# include "xlat/vhost_vring_flags.h"
 
 static void
 vhost_ioctl_decode_features(struct tcb *const tcp, const kernel_ulong_t arg)
@@ -43,6 +44,67 @@ vhost_ioctl_decode_backend_features(struct tcb *const tcp,
 			     "VHOST_BACKEND_F_???");
 		tprint_indirect_end();
 	}
+}
+
+static int
+vhost_ioctl_decode_vring_state(struct tcb *const tcp, const unsigned int code,
+			       const kernel_ulong_t arg)
+{
+	struct vhost_vring_state state;
+
+	if (entering(tcp)) {
+		tprints_arg_next_name("argp");
+		if (umove_or_printaddr(tcp, arg, &state))
+			return RVAL_IOCTL_DECODED;
+
+		tprint_struct_begin();
+		PRINT_FIELD_U(state, index);
+
+		if (code == VHOST_GET_VRING_BASE)
+			return 0;
+
+		tprint_struct_next();
+		PRINT_FIELD_U(state, num);
+		tprint_struct_end();
+		return RVAL_IOCTL_DECODED;
+	}
+
+	if (!syserror(tcp)) {
+		if (umove(tcp, arg, &state) < 0) {
+			tprint_struct_next();
+			tprint_unavailable();
+		} else {
+			tprint_struct_next();
+			PRINT_FIELD_U(state, num);
+		}
+	}
+	tprint_struct_end();
+	return RVAL_IOCTL_DECODED;
+}
+
+static void
+vhost_ioctl_decode_vring_addr(struct tcb *const tcp, const kernel_ulong_t arg)
+{
+	struct vhost_vring_addr addr;
+
+	tprints_arg_next_name("argp");
+	if (umove_or_printaddr(tcp, arg, &addr))
+		return;
+
+	tprint_struct_begin();
+	PRINT_FIELD_U(addr, index);
+	tprint_struct_next();
+	PRINT_FIELD_FLAGS(addr, flags, vhost_vring_flags,
+			  "1<<VHOST_VRING_F_???");
+	tprint_struct_next();
+	PRINT_FIELD_ADDR64(addr, desc_user_addr);
+	tprint_struct_next();
+	PRINT_FIELD_ADDR64(addr, used_user_addr);
+	tprint_struct_next();
+	PRINT_FIELD_ADDR64(addr, avail_user_addr);
+	tprint_struct_next();
+	PRINT_FIELD_X(addr, log_guest_addr);
+	tprint_struct_end();
 }
 
 int
@@ -75,6 +137,15 @@ vhost_ioctl(struct tcb *const tcp, const unsigned int code,
 		vhost_ioctl_decode_backend_features(tcp, arg);
 		return RVAL_IOCTL_DECODED;
 # endif
+
+	case VHOST_SET_VRING_NUM:
+	case VHOST_SET_VRING_BASE:
+	case VHOST_GET_VRING_BASE:
+		return vhost_ioctl_decode_vring_state(tcp, code, arg);
+
+	case VHOST_SET_VRING_ADDR:
+		vhost_ioctl_decode_vring_addr(tcp, arg);
+		return RVAL_IOCTL_DECODED;
 
 	default:
 		return RVAL_DECODED;

@@ -23,6 +23,8 @@ Noteworthy changes in release ?.? (????-??-??)
   * Implemented decoding of VHOST_SET_OWNER and VHOST_RESET_OWNER ioctl commands.
   * Implemented decoding of VHOST_{GET,SET}_FEATURES and
     VHOST_{GET,SET}_BACKEND_FEATURES ioctl commands.
+  * Implemented decoding of VHOST_SET_VRING_NUM, VHOST_SET_VRING_ADDR,
+    and VHOST_{GET,SET}_VRING_BASE ioctl commands.
 
 * Bug fixes
   * Fixed a tracing failure during process termination caused by mistaking
