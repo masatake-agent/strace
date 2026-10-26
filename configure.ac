@@ -472,6 +472,7 @@ AC_CHECK_HEADERS([netipx/ipx.h], [
 AC_CHECK_HEADERS(m4_normalize([
 	linux/ipc.h
 	linux/kvm.h
+	linux/vhost.h
 ]),,, [AC_INCLUDES_DEFAULT
 #include <linux/types.h>
 ])

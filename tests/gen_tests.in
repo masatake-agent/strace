@@ -519,6 +519,8 @@ ioctl_v4l2-v	+ioctl.test -v
 ioctl_v4l2-v-Xabbrev	+ioctl.test -v -Xabbrev
 ioctl_v4l2-v-Xraw	+ioctl.test -v -Xraw
 ioctl_v4l2-v-Xverbose	+ioctl.test -v -Xverbose
+ioctl_vhost	+ioctl.test -a20
+ioctl_vhost-success	+ioctl-success.sh -a20
 ioctl_watchdog	+ioctl.test -a14
 ioctl_watchdog-success	+ioctl-success.sh -a14
 ioctl_watchdog-success-v	+ioctl-success.sh -a14 -v

@@ -432,6 +432,7 @@ libstrace_a_SOURCES =	\
 	utime.c		\
 	utimes.c	\
 	v4l2.c		\
+	vhost.c		\
 	wait.c		\
 	wait.h		\
 	watchdog_ioctl.c \

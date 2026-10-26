@@ -498,6 +498,8 @@ ioctl_v4l2-v
 ioctl_v4l2-v-Xabbrev
 ioctl_v4l2-v-Xraw
 ioctl_v4l2-v-Xverbose
+ioctl_vhost
+ioctl_vhost-success
 ioctl_watchdog
 ioctl_watchdog-success
 ioctl_watchdog-success-v
