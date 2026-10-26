@@ -27,6 +27,7 @@ Noteworthy changes in release ?.? (????-??-??)
     and VHOST_{GET,SET}_VRING_BASE ioctl commands.
   * Implemented decoding of VHOST_SET_VRING_KICK, VHOST_SET_VRING_CALL,
     and VHOST_SET_VRING_ERR ioctl commands.
+  * Implemented decoding of VHOST_NET_SET_BACKEND ioctl command.
 
 * Bug fixes
   * Fixed a tracing failure during process termination caused by mistaking

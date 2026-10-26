@@ -166,6 +166,9 @@ vhost_ioctl(struct tcb *const tcp, const unsigned int code,
 	case VHOST_SET_VRING_KICK:
 	case VHOST_SET_VRING_CALL:
 	case VHOST_SET_VRING_ERR:
+# ifdef VHOST_NET_SET_BACKEND
+	case VHOST_NET_SET_BACKEND:
+# endif
 		vhost_ioctl_decode_vring_file(tcp, arg);
 		return RVAL_IOCTL_DECODED;
 
