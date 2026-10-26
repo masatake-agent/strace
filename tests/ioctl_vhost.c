@@ -43,6 +43,19 @@
 #  define VHOST_VRING_F_LOG 0
 # endif
 
+# ifndef VHOST_VRING_LITTLE_ENDIAN
+#  define VHOST_VRING_LITTLE_ENDIAN 0
+# endif
+# ifndef VHOST_VRING_BIG_ENDIAN
+#  define VHOST_VRING_BIG_ENDIAN 1
+# endif
+# ifndef VHOST_SET_VRING_ENDIAN
+#  define VHOST_SET_VRING_ENDIAN _IOW(VHOST_VIRTIO, 0x13, struct vhost_vring_state)
+# endif
+# ifndef VHOST_GET_VRING_ENDIAN
+#  define VHOST_GET_VRING_ENDIAN _IOW(VHOST_VIRTIO, 0x14, struct vhost_vring_state)
+# endif
+
 # ifdef INJECT_RETVAL
 #  define INJSTR " (INJECTED)"
 # else
@@ -278,6 +291,56 @@ locked:
 		       errstr);
 	} else {
 		printf("ioctl(-1, VHOST_GET_VRING_BASE, {index=3, num=456}) = %s"
+		       INJSTR "\n", errstr);
+	}
+
+	/* VHOST_SET_VRING_ENDIAN */
+	sys_ioctl(-1, VHOST_SET_VRING_ENDIAN, 0);
+	printf("ioctl(-1, VHOST_SET_VRING_ENDIAN, NULL) = %s" INJSTR "\n",
+	       errstr);
+
+	sys_ioctl(-1, VHOST_SET_VRING_ENDIAN, magic);
+	printf("ioctl(-1, VHOST_SET_VRING_ENDIAN, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vs.index = 0;
+	vs.num = VHOST_VRING_LITTLE_ENDIAN;
+	sys_ioctl(-1, VHOST_SET_VRING_ENDIAN, (uintptr_t) &vs);
+	printf("ioctl(-1, VHOST_SET_VRING_ENDIAN, "
+	       "{index=0, num=VHOST_VRING_LITTLE_ENDIAN}) = %s" INJSTR "\n",
+	       errstr);
+
+	vs.index = 1;
+	vs.num = VHOST_VRING_BIG_ENDIAN;
+	sys_ioctl(-1, VHOST_SET_VRING_ENDIAN, (uintptr_t) &vs);
+	printf("ioctl(-1, VHOST_SET_VRING_ENDIAN, "
+	       "{index=1, num=VHOST_VRING_BIG_ENDIAN}) = %s" INJSTR "\n",
+	       errstr);
+
+	vs.index = 2;
+	vs.num = 2;
+	sys_ioctl(-1, VHOST_SET_VRING_ENDIAN, (uintptr_t) &vs);
+	printf("ioctl(-1, VHOST_SET_VRING_ENDIAN, "
+	       "{index=2, num=0x2 /* VHOST_VRING_???_ENDIAN */}) = %s"
+	       INJSTR "\n", errstr);
+
+	/* VHOST_GET_VRING_ENDIAN */
+	sys_ioctl(-1, VHOST_GET_VRING_ENDIAN, 0);
+	printf("ioctl(-1, VHOST_GET_VRING_ENDIAN, NULL) = %s" INJSTR "\n",
+	       errstr);
+
+	sys_ioctl(-1, VHOST_GET_VRING_ENDIAN, magic);
+	printf("ioctl(-1, VHOST_GET_VRING_ENDIAN, %#lx) = %s" INJSTR "\n",
+	       (unsigned long) magic, errstr);
+
+	vs.index = 3;
+	vs.num = VHOST_VRING_LITTLE_ENDIAN;
+	if (sys_ioctl(-1, VHOST_GET_VRING_ENDIAN, (uintptr_t) &vs) < 0) {
+		printf("ioctl(-1, VHOST_GET_VRING_ENDIAN, {index=3}) = %s\n",
+		       errstr);
+	} else {
+		printf("ioctl(-1, VHOST_GET_VRING_ENDIAN, "
+		       "{index=3, num=VHOST_VRING_LITTLE_ENDIAN}) = %s"
 		       INJSTR "\n", errstr);
 	}
 

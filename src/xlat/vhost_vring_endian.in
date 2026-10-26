@@ -1,0 +1,5 @@
+#value_indexed
+#From include/uapi/linux/vhost.h
+#Prefix VHOST_VRING_
+VHOST_VRING_LITTLE_ENDIAN 0
+VHOST_VRING_BIG_ENDIAN 1

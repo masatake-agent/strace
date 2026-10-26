@@ -29,6 +29,7 @@ Noteworthy changes in release ?.? (????-??-??)
     and VHOST_SET_VRING_ERR ioctl commands.
   * Implemented decoding of VHOST_NET_SET_BACKEND ioctl command.
   * Implemented decoding of VHOST_SET_MEM_TABLE ioctl command.
+  * Implemented decoding of VHOST_{GET,SET}_VRING_ENDIAN ioctl commands.
 
 * Bug fixes
   * Fixed a tracing failure during process termination caused by mistaking
